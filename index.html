@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1115">
+<title>Mini Live</title>
+<style>
+:root{--bg:#0f1115;--panel:#181b21;--raise:#20242c;--line:#2e333d;--text:#eceef2;--muted:#9aa1ad;--g:#3fb26b;--y:#e2b13c;--r:#ee5a5f;--b:#5aa2e8;
+--sans:system-ui,-apple-system,sans-serif;--mono:ui-monospace,Menlo,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.35;-webkit-text-size-adjust:100%}
+main{max-width:460px;min-height:100%;margin:0 auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:12px}
+button{font:inherit;color:inherit;cursor:pointer;min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--raise);padding:10px 16px;font-size:16px}
+button.main{background:var(--b);border-color:var(--b);color:#07131f;font-weight:600;font-size:18px;min-height:60px}
+button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+button[disabled]{opacity:.5}
+.bar{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--muted)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.steps div{font-size:12px;text-align:center;color:var(--muted);padding-top:7px;border-top:4px solid var(--line)}
+.steps .on{color:var(--text);border-top-color:var(--b)}.steps .done{border-top-color:var(--g)}
+.screen{flex:1;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:18px;min-height:470px;display:flex;flex-direction:column;gap:14px}
+.screen.ok{background:#13281b;border-color:#2a6343}.screen.r{border-color:var(--r);background:#2a1517}.screen.y{border-color:var(--y)}
+.big{font-size:29px;font-weight:650;line-height:1.15;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:16px;margin:0}
+.ring{position:relative;width:min(62vw,250px);aspect-ratio:1;margin:auto}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .t{font-family:var(--mono);font-size:60px;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums}
+.ring .l{font-size:14px;color:var(--muted)}
+.limit{display:flex;justify-content:space-between;align-items:center;gap:10px;border-radius:12px;padding:12px 14px;background:var(--raise);border:1px solid var(--line);font-size:17px}
+.limit b{font-family:var(--mono);font-size:32px;font-variant-numeric:tabular-nums}
+.limit.y{border-color:var(--y)}.limit.y b{color:var(--y)}.limit.r{border-color:var(--r);background:#3a1a1d}.limit.r b{color:var(--r)}
+.list{display:flex;flex-direction:column}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:18px}
+.item:last-child{border-bottom:0}
+.item .v{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:10px;background:var(--g)}
+.dot.y{background:var(--y);border-radius:2px}.dot.r{background:var(--r);border-radius:2px;transform:rotate(45deg)}.dot.n{background:var(--line)}
+.alert{border:1px solid var(--y);background:#2f2814;border-radius:12px;padding:12px 14px;font-size:16px;margin-top:auto}
+.okicon{width:110px;height:110px;border-radius:50%;background:var(--g);display:flex;align-items:center;justify-content:center;margin:auto auto 6px}
+.center{text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1}
+label.chk{display:flex;gap:12px;align-items:center;min-height:46px;font-size:16px}
+label.chk input{width:22px;height:22px;accent-color:var(--g);flex:none}
+.note{font-size:14px;color:var(--muted);margin:0}
+textarea{width:100%;height:110px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:var(--mono);font-size:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><span id="status" role="status">Nicht verbunden</span><span id="clock"></span></div>
+  <div class="steps" id="steps" hidden><div>Start-Check</div><div>Warmfahren</div><div>Freigabe</div><div>Live</div></div>
+
+  <section id="home" style="display:flex;flex-direction:column;gap:14px">
+    <h1 class="big">Mini Live</h1>
+    <p class="sub">Adapter einstecken, Zündung an, dann verbinden. Handy in die Halterung, während der Fahrt nichts bedienen.</p>
+    <button type="button" class="main" id="connect">Mit Adapter verbinden</button>
+    <button type="button" id="connectAll">Adapter nicht in der Liste? Alle Geräte zeigen</button>
+    <button type="button" id="demo">Demo mit der Fahrt vom 25.12.</button>
+    <p class="note" id="msg" role="alert"></p>
+    <div>
+      <h2 style="font-size:17px;margin:4px 0">Schon repariert?</h2>
+      <label class="chk"><input type="checkbox" id="fixPump">Zusatz-Wasserpumpe (3786)</label>
+      <label class="chk"><input type="checkbox" id="fixPads">Bremsbelag-Anzeige (5E5C, 5E5D)</label>
+    </div>
+    <div id="last" hidden><button type="button" id="openLast" style="width:100%">Letzte Aufzeichnung öffnen</button></div>
+  </section>
+
+  <section class="screen" id="screen" hidden></section>
+  <div class="row" id="drivebar" hidden><button type="button" id="sound">Ton: an</button><button type="button" id="end">Fahrt beenden</button></div>
+
+  <section id="done" hidden style="display:flex;flex-direction:column;gap:12px">
+    <h1 class="big">Fahrt beendet</h1>
+    <div class="list" id="sum"></div>
+    <button type="button" class="main" id="share">Aufzeichnung teilen (CSV)</button>
+    <div class="row"><button type="button" id="copy">CSV kopieren</button><button type="button" id="back">Zurück</button></div>
+    <textarea id="out" readonly hidden aria-label="Text zum Kopieren"></textarea>
+  </section>
+  <button type="button" id="log" style="background:none;color:var(--muted);font-size:14px;min-height:44px">Verbindungsprotokoll kopieren</button>
+</main>
+
+<script>
+'use strict';
+/* ---------- Grenzwerte: Richtwerte, hier anpassen ---------- */
+const CFG={warm:90,hold:180,revLimit:3000,revNear:2700,coolY:106,coolR:115,revY:6000,revR:6500,boostY:1.2,boostR:1.4,voltLow:13,voltHigh:15.1,stale:5};
+
+const DEMO={"cool":[11,11,11,10.9,10.6,10.5,10.5,10.7,11,11,11,11,11,11,11.4,12.1,13.1,14.1,15.2,16.4,17.7,18.9,20.3,21.6,22.5,23.7,24.8,25.6,26.7,27.5,28.2,29.1,29.9,30.5,31.1,31.7,32.2,32.6,33.2,33.7,34.2,34.8,35.3,35.9,36.4,37,37.5,38.1,38.6,39.1,39.7,40.2,40.8,41.3,41.9,42.5,42.8,43,43.4,44,43.1,42.2,40.6,39.8,39.4,39.3,39.2,39.4,39.6,39.7,40.3,40.8,41.6,42.5,43.3,44.3,45,45.8,46.5,47,48,48.5,48.9,49.4,49.7,50.5,51,51,51,50.9,50.8,50.8,50.7,50.6,50.6,50.5,50.5,50.4,50.3,49.4,49,49,49,49,49,49.3,49.9,50.6,51.5,52.2,52.8,53.4,54,54.6,54.9,55,55.5,55.7,56.5,57.1,57.5,57.8,58,58.2,58.5,58.8,59.1,59.4,59.6,60.1,60.5,60.6,61,61,61,61.2,61.4,61.7,61.9,62.2,62.6,61.8,60,58.1,56.1,56,56,56.2,56.8,57.8,59.1,60.2,61.4,62.5,63.3,63.7,63.4,63.2,63.6,63.9,65.4,66.4,68,69.5,71.6,73.2,74.8,75.8,76.5,75,73.4,71.5,69.2,69.3,69.7,69.5,69.2,69.5,69.8,70,70,70,70,70,70,70,70.5,70.5,70.9,71,71,71.1,71.4,72,72.5,72.8,73,73.3,73.8,74.4,74.8,74.8,74.6,74.5,74.9,75.9,76.6,77.3,77.7,78,78,78,78.5,78.6,78.9,79.2,79.6,80,80.6,81.1,81.6,81.7,81.3,81.1,81,81.3,81.6,81.9,82,82.2,82.6,83.1,83.6,84.2,84.6,84.9,85,85,85,85,85.1,85.6,86.1,86.6,87.1,87.4,87.6,87.9,88.3,88.6,89.2,90,90.5,90.9,91.3,91.4,91.4,91.3,91.8,93.2,94,94.1,89,87.1,82,81.8,81.7,81.1,80.4,80.8,82.2,84.3,86,87.2,87.9,88.5,89.4,90,90.7,91.4,92.5,93.3,94.9,96.1,97.5,98.2,98,97.5,97.1,97.3,98,98.7,99.5,100.1,100.5,100.6,101.3,101.5,101.6,101.8,101.5,101.2,101,100.8,100.5,99.9,98.9,98.1,97.3,97.5,97.4,95.5,94.5,93.6,94.1,94.2,93.6,92.9,92.5,92.5,93.3,93.6,94.4,94.5,94.8,95.2,95.7,96.4,97.8,98.8,99.4,100.2,100.5,100.7,101.1,101.6,102.2,102.8,101.5,97.2,95.8,93.6,93.9,95.6,96.8,98.4,99.3,100.4,101.5,102.2,102.8,102.9,102.2,101.6,100.7,100.3,100,100,100,100,100,100.3,100.5,100.8,100.7,100.4,99.9,99.3,99.2,99.7,100.5,101.7,102.4,101.6,98.8,97.7,96.8,98.2,100.1,101.7,102.2,102.7,101.9,101.2,100.4,99.8,99.2,98.9,98.3,98.3,98.4,98,98,98.5,99.6,100.6,101.4,101.8,101.8,101.1,100.4,99.1,98.4,98.5,99.1,99.7,100.3,101.2,102,102.6,103.4,103.4,103.4,102.7,101.2,99.8,98.8,99.4,100,100.9,101,100.6,100,99.6,100,100.5,100.5,100.5,100.5,100.8,101.3,101.8,102,102,102,102,102,102.2,102.5,102.8,103,103,103,103,103,103,103,103,103,103],"spd":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,13,25,35,42,44,40,28,18,7,0,0,0,0,9,14,28,36,42,47,48,48,48,47,47,47,47,49,49,49,48,47,47,47,42,32,25,23,27,29,27,23,22,22,20,18,18,19,20,17,10,7,7,13,18,26,27,31,33,39,39,35,27,24,28,38,45,47,50,51,50,48,48,47,46,45,45,45,47,48,47,43,35,30,25,26,31,34,36,35,37,41,46,46,46,46,46,46,45,40,37,41,47,49,47,48,49,51,52,52,52,51,51,51,49,48,40,34,44,55,73,77,83,97,98,98,98,98,98,98,98,94,90,81,78,78,79,79,78,77,77,77,77,77,73,71,66,64,62,66,68,74,77,77,77,77,77,77,77,77,77,77,77,76,74,70,65,58,53,54,59,66,58,40,25,12,0,0,0,0,5,4,3,2,0,0,9,23,42,56,67,66,65,62,61,59,58,55,58,67,71,78,78,75,74,74,74,74,74,74,74,74,74,75,75,75,76,76,76,76,76,76,76,77,78,80,81,81,79,78,76,76,76,84,84,89,89,90,91,92,94,94,93,92,91,86,81,74,57,37,21,0,0,14,32,40,49,47,47,44,40,34,20,16,8,12,20,31,42,46,48,49,48,44,38,30,18,12,15,26,37,44,47,48,47,45,36,23,15,12,13,13,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"rpm":[130,250,470,640,960,1070,1160,1310,1320,1320,1220,1200,1140,1100,1070,1020,990,960,900,870,810,790,770,760,760,760,760,760,760,750,730,730,740,740,720,710,700,710,710,700,700,710,690,690,700,690,690,690,700,700,700,700,700,700,700,700,700,700,690,710,720,700,700,570,580,590,600,600,610,620,630,630,640,650,660,670,670,680,690,700,700,690,690,690,690,690,690,700,700,700,700,700,700,710,710,710,710,710,700,700,700,700,690,690,690,700,700,690,700,710,700,700,700,700,690,690,700,700,700,700,700,700,700,700,710,710,710,710,690,700,700,700,700,700,700,710,930,980,1110,1070,1080,1230,1290,1340,1340,1280,1230,1060,810,430,0,0,0,0,1100,1140,1260,1430,1490,1590,1680,1690,1690,1680,1580,1490,1460,1440,1450,1440,1430,1400,1390,1550,1710,1590,1380,1300,1340,1360,1310,1100,1030,1030,1000,990,1070,1240,1260,1250,1100,1050,1100,1210,1270,1420,1380,1340,1350,1420,1830,1950,1860,1480,1380,1540,1570,1630,1760,1670,1540,1360,1350,1400,1370,1350,1320,1330,1350,1420,1570,1750,2040,2050,1610,1560,1590,1620,1730,1830,1950,1860,1710,1390,1360,1370,1380,1370,2870,2870,2870,2790,2790,1610,1400,1400,1450,1480,1510,1510,1520,1510,1520,1520,1860,3130,3130,3130,3860,3860,3860,3650,4610,4610,4610,2470,2470,2480,2480,2480,2460,2400,2310,2120,2040,1960,1980,1980,1970,1960,1950,1950,1950,1950,3120,3120,1840,1660,1640,3630,3680,3680,3680,1950,1940,1940,1950,1950,1950,1950,1950,1950,1950,2070,2970,2970,2970,2760,2760,2760,3120,3120,3120,1950,1550,1110,0,0,0,0,330,580,700,740,700,600,2910,3380,3940,3940,3940,3200,1710,1650,1670,1650,1610,1460,1700,3790,3790,3790,1970,1940,1900,1870,1860,1860,1860,1860,1860,1860,1860,1870,1880,1890,1910,1910,1920,1920,1910,1890,1900,1920,1960,1990,2010,2040,2010,1950,1910,1910,2110,3270,3270,3270,3260,3260,3260,2870,2350,2380,2360,2330,2320,2370,3640,3640,3610,3360,3160,0,0,840,3480,3480,3480,1330,1440,3250,3250,3250,1860,1560,1100,1160,1230,1410,1410,1350,1390,1420,1560,2910,2910,2910,1770,1450,1340,1380,1410,1350,1340,1380,1390,1390,3420,3420,2780,880,860,1150,1090,1030,850,760,700,700,690,690,690,690,680,680,700,710,710,690,690,690],"map":[85,86,86,87,88,88,89,90,91,91,92,92,93,94,94,94,94,94,94,94,94,94,93,94,94,94,94,94,94,94,94,94,93,93,94,94,84,85,86,86,87,88,88,89,90,91,91,92,93,93,94,94,94,94,94,94,94,94,94,94,94,94,94,94,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,95,87,87,88,89,90,91,92,93,94,94,95,95,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,96,95,94,94,93,95,96,97,97,96,95,94,94,95,96,96,99,98,98,97,96,96,97,97,94,93,94,94,94,94,94,94,93,93,94,95,95,93,93,88,88,93,97,96,94,94,94,93,92,92,94,94,93,92,94,94,94,93,94,95,95,95,115,115,115,91,87,86,90,116,116,116,97,128,128,128,120,93,93,93,94,94,94,94,94,94,95,96,95,91,90,92,93,89,89,145,145,145,143,93,94,94,94,91,91,91,170,170,170,170,93,94,94,94,94,94,94,94,94,94,94,96,96,188,188,188,185,188,188,188,93,93,94,94,94,94,94,94,93,93,93,93,93,94,95,97,98,100,100,98,97,94,93,89,190,190,190,190,93,93,93,93,94,94,94,94,94,94,95,95,95,96,97,97,171,190,190,183,94,94,95,97,98,98,98,97,97,96,95,95,96,99,142,152,166,183,93,93,93,93,93,94,94,185,196,196,196,93,92,93,93,93,94,94,94,93,93,94,94,94,94,94,94,94,93,93,94,94,94,94,93,93,93,94,95,97,96,123,187,187,187,183,172,172,92,92,92,92,93,94,95,95,94,93,94,95,96,96,96,154,156,180,180,93,92,93,94,94,95,96,98,100,97,95,93,93,93,91,88,88,93,94,97,115,115,115,99,94,94,93,92,91,93,95,97,99,97,94,94,95,95,95,95,96,96,96,96,96,96,96,96,96,96,96,96,96],"v":[14.7,14.7,14.7,14.7,14.7,14.7,14.7,14.7,14.7,14.7,14.7,14.7,14.7,14.8,14.9,14.9,14.9,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,14.9,15,15,14.9,15,15,15,14.9,14.9,14.9,14.9,14.2,12.5,12.3,13,15,15,15,15,15,14.9,15,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,15,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,12.1,12.1,12.1,12.1,12.2,13.7,14.9,14.9,15,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,12,12,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,15,15,15,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,13.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9,14.9]};
+const $=id=>document.getElementById(id),de=(v,n=0)=>v.toFixed(n).replace('.',',');
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- Protokoll ---------- */
+const LOG=[];const log=t=>{LOG.push(new Date().toTimeString().slice(0,8)+' '+t);if(LOG.length>500)LOG.splice(40,60)};
+
+/* ---------- Zustand ---------- */
+let mode=null,simT=0,run=0;               // mode: 'ble' | 'demo'
+const now=()=>mode==='demo'?simT:performance.now()/1000;
+let V={},T;
+function reset(){V={};T={phase:'check',start:now(),checkOk:null,hold:0,readyAt:0,relAt:null,moveAt:null,last:now(),dist:0,fuel:0,maxCool:null,maxBoost:0,everRun:false,mil:null,codes:null,baro:97,voltBad:0,rows:[],lastRow:0}}
+reset();
+const put=(k,v)=>{V[k]={v,t:now()}};
+const val=k=>V[k]&&now()-V[k].t<=(k==='rpm'||k==='spd'?CFG.stale:20)?V[k].v:null;
+const boost=()=>val('map')===null?null:Math.max(0,(val('map')-T.baro)/100);
+
+/* ---------- Ton ---------- */
+let ac=null,soundOn=store.get('sound')!=='0',lastBeep={};
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function beep(id,f=880,n=2,gap=20){
+  if(!soundOn||!ac||now()-(lastBeep[id]??-1e9)<gap)return;lastBeep[id]=now();
+  for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.28;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.2);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.22)}
+}
+
+/* ---------- Logik, 4x pro Sekunde ---------- */
+function step(){
+  const t=now(),dt=Math.min(2,Math.max(0,t-T.last));T.last=t;
+  const rpm=val('rpm'),spd=val('spd'),cool=val('cool'),maf=val('maf'),v=val('v'),b=boost(),runs=rpm!==null&&rpm>400;
+  if(runs)T.everRun=true;
+  if(spd!==null&&spd>3&&T.moveAt===null)T.moveAt=t;
+  if(spd!==null)T.dist+=spd*dt/3600;
+  if(runs&&maf!==null)T.fuel+=maf/14.7/745*dt;
+  if(cool!==null)T.maxCool=Math.max(T.maxCool??-99,cool);
+  if(b!==null)T.maxBoost=Math.max(T.maxBoost,b);
+  T.voltBad=runs&&v!==null&&(v<CFG.voltLow||v>CFG.voltHigh)?T.voltBad+dt:0;
+
+  if(T.phase==='check'){
+    if(runs&&cool!==null&&v!==null){if(T.checkOk===null)T.checkOk=t}
+    if(T.checkOk!==null&&t-T.checkOk>6&&spd!==null&&spd>3)T.phase='warm';
+  }
+  if(T.phase!=='live'&&T.phase!=='ready'){
+    if(cool!==null&&cool>=CFG.warm){if(runs)T.hold+=dt}else if(cool!==null)T.hold=0;
+    if(T.hold>=CFG.hold&&T.phase==='warm'){T.phase='ready';T.readyAt=T.relAt=t;beep('ready',1175,3)}
+    else if(T.phase==='warm'&&rpm!==null&&rpm>CFG.revLimit)beep('rev',740,2,15);
+  }
+  if(T.phase==='ready'&&t-T.readyAt>12)T.phase='live';
+  if(T.phase==='live'){
+    if(cool!==null&&cool<70&&runs){T.phase='warm';T.hold=0}
+    if(cool!==null&&cool>=CFG.coolR)beep('hot',980,4,10);
+    if(rpm!==null&&rpm>CFG.revR)beep('revR',980,3,8);
+  }
+  if(t-T.lastRow>=1&&rpm!==null){
+    T.lastRow=t;
+    T.rows.push([Math.round(t-T.start),cool,rpm,spd,val('map'),maf,v,val('ltft'),val('iat'),T.phase].map(x=>x===null?'':typeof x==='number'?String(Math.round(x*100)/100).replace('.',','):x).join(';'));
+    if(T.rows.length%20===0&&mode==='ble')save();
+  }
+}
+const HEAD='Sekunde;Kuehlmittel_C;Drehzahl;Tempo_kmh;Saugrohrdruck_kPa;Luftmasse_gs;Spannung_V;Gemisch_lang_Prozent;Ansaugluft_C;Phase';
+const save=()=>{store.set('lastCsv',HEAD+'\n'+T.rows.join('\n'));store.set('lastDate',new Date().toISOString().slice(0,16))};
+
+/* ---------- Anzeige ---------- */
+const item=(l,t,v)=>`<div class="item"><span><span class="dot ${l}"></span>${t}</span><span class="v">${v}</span></div>`;
+const ms=s=>{s=Math.max(0,Math.ceil(s));return (s/60|0)+':'+String(s%60).padStart(2,'0')};
+const lv=(x,y,r)=>x===null?'n':x>=r?'r':x>=y?'y':'g';
+function ring(c){
+  const p=Math.max(0,Math.min(1,((c??0)-0)/CFG.warm)),C=2*Math.PI*88,hot=c>=CFG.warm;
+  return `<div class="ring"><svg viewBox="0 0 204 204" aria-hidden="true"><circle cx="102" cy="102" r="88" fill="none" stroke="#2e333d" stroke-width="15"/><circle cx="102" cy="102" r="88" fill="none" stroke="${hot?'#3fb26b':'#5aa2e8'}" stroke-width="15" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg><div class="c"><span class="t">${c===null?'–':Math.round(c)+'°'}</span><span class="l">Kühlmittel, Ziel ${CFG.warm} °C</span></div></div>`;
+}
+function view(){
+  const rpm=val('rpm'),spd=val('spd'),cool=val('cool'),v=val('v'),b=boost(),runs=rpm!==null&&rpm>400,pump=!$('fixPump').checked,pads=!$('fixPads').checked;
+  if(rpm===null&&!(T.phase==='check'&&!V.rpm))return ['y','<p class="big">Keine aktuellen Werte</p><p class="sub">Verbindung zum Auto unterbrochen. Achte auf die Anzeigen im Tacho. Ich versuche es weiter.</p>'];
+  if(T.phase==='check'){
+    if(rpm===null)return ['','<p class="big">Verbinde mit dem Auto</p><p class="sub">Das kann beim ersten Mal bis zu 15 Sekunden dauern. Die Zündung muss an sein.</p>'];
+    if(!runs)return ['','<p class="big">Motor starten</p><p class="sub">Der Adapter ist verbunden. Der Start-Check läuft, sobald der Motor an ist.</p>'];
+    const ok=T.checkOk!==null&&now()-T.checkOk>6,open=(pump?1:0)+(pads?1:0)+(T.mil?1:0),bad=T.voltBad>5;
+    return [ok&&T.mil?'y':'',`<p class="big">${!ok?'Start-Check läuft':T.mil?'Motorlampe an, bitte prüfen':open?`Losfahren möglich, ${open} ${open>1?'Punkte':'Punkt'} offen`:'Alles in Ordnung, losfahren'}</p><p class="sub">${!ok?'Einen Moment.':'Die ersten Minuten sanft fahren.'}</p><div class="list">${
+      item(T.mil===null?'n':T.mil?'y':'g','Motorlampe',T.mil===null?'…':T.mil?'an':'aus')+
+      item(T.codes===null?'n':T.codes.length?'y':'g','Abgas-Fehlercodes',T.codes===null?'…':T.codes.length?T.codes.slice(0,2).join(', '):'keine')+
+      item(v===null?'n':bad?'y':'g','Bordspannung',v===null?'…':de(v,1)+' V')+item(cool===null?'n':'g','Kühlmittel',cool===null?'…':Math.round(cool)+' °C')+
+      (pump?item('y','Zusatz-Wasserpumpe','offen'):'')+(pads?item('y','Bremsbelag-Anzeige','offen'):'')}</div>`];
+  }
+  if(T.phase==='warm'){
+    if(!runs)return ['y',stopView(pump)];
+    const over=rpm>CFG.revLimit,near=rpm>CFG.revNear,hot=cool!==null&&cool>=CFG.warm;
+    return [over?'r':'',`<p class="big">${over?'Noch zu früh für Vollgas':hot?'Fast warm':'Schonend fahren'}</p><p class="sub">${hot?`Noch ${ms(CFG.hold-T.hold)} min über ${CFG.warm} °C`:'Ruhig beschleunigen'}</p>${ring(cool)}<div class="limit ${over?'r':near?'y':''}"><span>${over?'Gas weg':'Drehzahl, max. '+CFG.revLimit.toLocaleString('de-AT')}</span><b>${Math.round(rpm/10)*10}</b></div>`];
+  }
+  if(T.phase==='ready')return ['ok','<div class="okicon"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#08130c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><p class="big center" style="margin-bottom:auto">Motor warm, volle Leistung frei</p>'];
+  if(!runs)return [pump?'y':'',stopView(pump)];
+  const cl=lv(cool,CFG.coolY,CFG.coolR),rl=lv(rpm,CFG.revY,CFG.revR),bl=lv(b,CFG.boostY,CFG.boostR),vl=v===null?'n':T.voltBad>5?'y':'g',all=[cl,rl,bl,vl];
+  const w=all.includes('r')?'r':all.includes('y')?'y':all.includes('n')?'n':'g';
+  const h=cl==='r'?'Motor zu heiß: sicher anhalten, Motor aus':rl==='r'?'Drehzahl zu hoch':bl==='r'?'Ladedruck zu hoch, Gas weg':cl==='y'?'Motor wird heiß, Tempo runter':vl==='y'?'Bordspannung auffällig':w==='y'?'Hohe Last':w==='n'?'Ein Wert fehlt':'Alles im grünen Bereich';
+  const avg=T.dist>1?de(T.fuel/T.dist*100,1)+' l':'ab 1 km';
+  return [w==='r'?'r':w==='y'?'y':'',`<p class="big">${h}</p><div class="list">${item(cl,'Kühlmittel',cool===null?'–':Math.round(cool)+' °C')+item(rl,'Drehzahl',Math.round(rpm/10)*10)+item(bl,'Ladedruck',b===null?'–':de(b,1)+' bar')+item(vl,'Bordspannung',v===null?'–':de(v,1)+' V')+item('n','Verbrauch ca., je 100 km',avg)}</div>`];
+}
+const stopView=p=>`<p class="big">${p?'Start-Stopp ausschalten':'Motor ist aus'}</p><p class="sub">Kühlmittel ${val('cool')===null?'–':Math.round(val('cool'))+' °C'}</p>${p?'<div class="alert">Die Zusatzpumpe meldet einen Fehler, der Turbo wird im Stand kaum gekühlt. Vor dem Weiterfahren die Start-Stopp-Taste drücken.</div>':''}`;
+let lastHtml='';
+function draw(){
+  const [c,h]=view();$('screen').className='screen '+c;if(h!==lastHtml){$('screen').innerHTML=h;lastHtml=h}
+  const k=['check','warm','ready','live'].indexOf(T.phase);[...$('steps').children].forEach((d,i)=>d.className=i<k?'done':i===k?'on':'');
+  $('clock').textContent=mode==='demo'?'Demo '+ms(now()):new Date().toTimeString().slice(0,5);
+  const sp=val('spd');$('end').disabled=mode==='ble'&&sp!==null&&sp>3;
+}
+function show(p){$('home').style.display=p==='home'?'flex':'none';$('done').hidden=p!=='done';$('done').style.display=p==='done'?'flex':'none';for(const i of['screen','steps','drivebar'])$(i).hidden=p!=='drive';$('log').hidden=p==='drive';if(p==='home')$('last').hidden=!store.get('lastCsv');scrollTo(0,0)}
+
+/* ---------- ELM327 über Bluetooth LE ---------- */
+const U=n=>`0000${n}-0000-1000-8000-00805f9b34fb`;
+const SVC=[[U('18f0'),U('2af0'),U('2af1')],['e7810a71-73ae-499d-8c15-faa9aef0c3f2','bef8d6c9-9c21-4c9e-b632-bd58c1009f9f','bef8d6c9-9c21-4c9e-b632-bd58c1009f9f'],[U('fff0'),U('fff1'),U('fff2')],[U('ffe0'),U('ffe1'),U('ffe1')]];
+let dev=null,tx=null,buf='',waiter=null;
+function onData(e){
+  buf+=new TextDecoder().decode(e.target.value);
+  if(buf.includes('>')){const r=buf.split('>')[0];buf='';if(waiter){const w=waiter;waiter=null;w(r)}}
+}
+async function cmd(c,ms=2500){
+  if(!tx)throw new Error('getrennt');
+  buf='';const data=new TextEncoder().encode(c+'\r');
+  const p=new Promise((res,rej)=>{const to=setTimeout(()=>{waiter=null;rej(new Error('Zeitlimit '+c))},ms);waiter=r=>{clearTimeout(to);res(r)}});
+  p.catch(()=>{});
+  if(tx.properties&&tx.properties.writeWithoutResponse&&tx.writeValueWithoutResponse)await tx.writeValueWithoutResponse(data);else await tx.writeValue(data);
+  const r=(await p).replace(/\0/g,'').trim();
+  if(!/^01(0C|0D|0B|10)/.test(c)||!/41/.test(r))log(c+' -> '+r.replace(/[\r\n]+/g,' | '));
+  return r;
+}
+async function open(){
+  const s=await dev.gatt.connect();let ok=false;tx=null;
+  for(const [sv,rx,wr] of SVC){
+    let svc;try{svc=await s.getPrimaryService(sv)}catch(e){continue}
+    log('Dienst '+sv);
+    const r=await svc.getCharacteristic(rx),w=wr===rx?r:await svc.getCharacteristic(wr);
+    r.addEventListener('characteristicvaluechanged',onData);await r.startNotifications();tx=w;ok=true;break;
+  }
+  if(!ok)throw new Error('Das ist kein passender OBD-Adapter.');
+  await wait(300);
+  try{await cmd('ATZ',5000)}catch(e){await cmd('ATZ',5000)}
+  for(const c of['ATE0','ATL0','ATS0','ATH0','ATAT1'])await cmd(c);
+  await proto();
+}
+async function proto(){                                   // Mini R60: CAN 11 Bit, 500 kbit/s; sonst automatisch
+  for(const p of['ATSP6','ATSP0']){await cmd(p);const r=await cmd('0100',12000).catch(()=>'');if(/4100/.test(r.replace(/\s/g,'')))return true}
+  return false;
+}
+function bytes(r,pid){
+  for(const l of r.replace(/ /g,'').split(/[\r\n]+/)){const i=l.indexOf('41'+pid);if(i===0){const h=l.slice(4).match(/../g);return h?h.map(x=>parseInt(x,16)):null}}
+  return null;
+}
+const PID={'0C':['rpm',b=>(b[0]*256+b[1])/4],'0D':['spd',b=>b[0]],'0B':['map',b=>b[0]],'05':['cool',b=>b[0]-40],'42':['v',b=>(b[0]*256+b[1])/1000],'10':['maf',b=>(b[0]*256+b[1])/100],'07':['ltft',b=>b[0]/1.28-100],'0F':['iat',b=>b[0]-40]};
+async function read(pid){
+  const b=bytes(await cmd('01'+pid),pid);if(!b)return false;
+  const x=PID[pid][1](b);if(!Number.isFinite(x))return false;put(PID[pid][0],x);return true;
+}
+async function meta(){
+  const m=bytes(await cmd('0101',4000),'01');if(m)T.mil=(m[0]&128)>0;
+  const bp=bytes(await cmd('0133'),'33');if(bp&&bp[0]>70)T.baro=bp[0];
+  const r=(await cmd('03',5000)).split(/[\r\n]+/).map(l=>l.replace(/ /g,'').replace(/^[0-9A-F]:/,'')).filter(l=>/^[0-9A-F]{4,}$/.test(l)).join('');
+  const i=r.indexOf('43');
+  if(i>=0){const n=parseInt(r.slice(i+2,i+4),16)||0,o=[];for(let k=0;k<n;k++){const h=r.slice(i+4+k*4,i+8+k*4);if(h.length===4&&h!=='0000')o.push('PCBU'[parseInt(h[0],16)>>2]+(parseInt(h[0],16)&3)+h.slice(1))}T.codes=o}
+  else if(m)T.codes=(m[0]&127)?['vorhanden']:[];
+}
+async function poll(id){
+  const slow=['05','42','10','07','05','10','0F','42'],miss={};let n=0,fail=0,metaDone=false,tries=0;
+  while(id===run){
+    try{
+      if(!dev.gatt.connected||!tx){status('Verbinde neu …');await open();tries=0}
+      const a=await read('0C');if(id!==run)return;
+      if(!a){fail++;status('Auto antwortet nicht');if(fail%6===0)await proto();await wait(700);continue}
+      fail=0;tries=0;status('Verbunden');
+      await read('0D');await read('0B');
+      const p=slow[n++%slow.length];if((miss[p]||0)<4){if(!await read(p))miss[p]=(miss[p]||0)+1;else miss[p]=0}
+      if(!metaDone&&n>8){metaDone=true;await meta()}
+    }catch(e){
+      if(id!==run)return;log('Fehler: '+e.message);tries++;status('Verbindung unterbrochen');
+      if(tries>=3){tx=null;try{dev.gatt.disconnect()}catch(x){}}
+      await wait(Math.min(5000,800*tries));
+    }
+  }
+}
+const status=t=>{if($('status').textContent!==t){$('status').textContent=t;log(t)}};
+
+/* ---------- Bildschirm wach halten ---------- */
+let wl=null;async function awake(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){log('Wachhalten nicht möglich')}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode)awake()});
+
+/* ---------- Bedienung ---------- */
+let ui=null;
+function begin(m){mode=m;simT=0;lastBeep={};lastHtml='';reset();show('drive');clearInterval(ui);ui=setInterval(()=>{if(mode==='ble')step();draw()},250);draw();awake()}
+async function connect(all){
+  unlock();$('msg').textContent='';
+  if(!navigator.bluetooth){$('msg').textContent='Dieser Browser kann kein Bluetooth. Öffne diese Adresse am iPhone in der App Bluefy, am Mac in Chrome.';return}
+  const btn=[$('connect'),$('connectAll')];btn.forEach(b=>b.disabled=true);
+  try{
+    const opt=SVC.map(s=>s[0]);
+    dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:opt}:{filters:['IOS-V','V-LINK','vLinker','Vgate','OBD'].map(n=>({namePrefix:n})),optionalServices:opt});
+    log('Gerät '+(dev.name||'ohne Namen'));dev.addEventListener('gattserverdisconnected',()=>{tx=null;log('Bluetooth getrennt')});
+    status('Verbinde …');await open();
+    const id=++run;begin('ble');status('Verbunden');poll(id);
+  }catch(e){
+    log('Fehler: '+e.message);status('Nicht verbunden');
+    try{dev&&dev.gatt.disconnect()}catch(x){}
+    $('msg').textContent=e.name==='NotFoundError'?'Kein Adapter ausgewählt. Leuchtet er, und ist Car Scanner ganz geschlossen?':'Verbindung hat nicht geklappt: '+e.message+' Adapter kurz abziehen, wieder einstecken und nochmal versuchen.';
+  }finally{btn.forEach(b=>b.disabled=false)}
+}
+$('connect').onclick=()=>connect(false);$('connectAll').onclick=()=>connect(true);
+$('demo').onclick=()=>{
+  unlock();const id=++run;begin('demo');$('status').textContent='Demo, 15-fach';T.mil=false;T.codes=[];
+  let i=Math.round(30/5);
+  const h=setInterval(()=>{
+    if(id!==run)return clearInterval(h);
+    simT+=.75*5;const k=30/5+simT/5|0;if(k>=DEMO.cool.length){clearInterval(h);return finish()}
+    put('cool',DEMO.cool[k]);put('rpm',DEMO.rpm[k]);put('spd',DEMO.spd[k]);put('map',DEMO.map[k]);put('v',DEMO.v[k]);
+    for(let j=0;j<4;j++){T.last=simT-(3-j)*.9375-.9375;const s=simT;simT=s-(3-j)*.9375;step();simT=s}
+  },250);
+};
+function finish(){
+  run++;clearInterval(ui);const m=mode;const d=now()-T.start;
+  if(m==='ble'){save();try{dev.gatt.disconnect()}catch(e){}tx=null}
+  $('sum').innerHTML=item('n','Dauer',ms(d)+' min')+item('n','Strecke ca.',de(T.dist,1)+' km')+(T.fuel>0&&T.dist>1?item('n','Verbrauch ca.',de(T.fuel/T.dist*100,1)+' l/100 km'):'')+item(lv(T.maxCool,CFG.coolY,CFG.coolR),'Kühlmittel höchstens',T.maxCool===null?'–':Math.round(T.maxCool)+' °C')+item('n','Ladedruck höchstens',de(T.maxBoost,1)+' bar')+item('n','Freigabe nach',T.relAt===null?'nicht erreicht':ms(T.relAt-(T.moveAt??T.start))+' min Fahrt');
+  csv=m==='demo'?HEAD+'\n'+T.rows.join('\n'):store.get('lastCsv')||HEAD+'\n'+T.rows.join('\n');
+  mode=null;try{wl&&wl.release()}catch(e){}$('status').textContent='Nicht verbunden';$('clock').textContent='';show('done');
+}
+let csv='';
+async function copyText(t,btn){
+  const o=btn.textContent;
+  try{await navigator.clipboard.writeText(t);btn.textContent='Kopiert';setTimeout(()=>btn.textContent=o,1600)}
+  catch(e){show('done');$('out').hidden=false;$('out').value=t;$('out').focus();$('out').select()}
+}
+$('end').onclick=finish;$('back').onclick=()=>{$('out').hidden=true;show('home')};
+$('sound').onclick=()=>{soundOn=!soundOn;store.set('sound',soundOn?'1':'0');$('sound').textContent='Ton: '+(soundOn?'an':'aus');if(soundOn){unlock();lastBeep.t=-1e9;beep('t')}};
+$('sound').textContent='Ton: '+(soundOn?'an':'aus');
+$('copy').onclick=()=>copyText(csv,$('copy'));$('log').onclick=()=>copyText(LOG.join('\n')||'leer',$('log'));
+$('share').onclick=async()=>{
+  const n='mini-fahrt-'+new Date().toISOString().slice(0,10)+'.csv',f=new File([csv],n,{type:'text/csv'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:n});return}}catch(e){if(e.name==='AbortError')return}
+  copyText(csv,$('copy'));
+};
+$('openLast').onclick=()=>{csv=store.get('lastCsv');$('sum').innerHTML=item('n','Aufzeichnung',(store.get('lastDate')||'').replace('T',' '))+item('n','Zeilen',csv.split('\n').length-1);show('done')};
+for(const k of['fixPump','fixPads']){$(k).checked=store.get(k)==='1';$(k).onchange=()=>store.set(k,$(k).checked?'1':'0')}
+show('home');
+if(!navigator.bluetooth)$('msg').textContent='Dieser Browser kann kein Bluetooth. Am iPhone bitte in der App Bluefy öffnen. Die Demo geht überall.';
+</script>
+</body>
+</html>
