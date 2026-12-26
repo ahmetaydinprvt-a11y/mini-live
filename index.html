@@ -73,6 +73,7 @@ th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white
     <div id="home" class="page">
       <h1 class="big">Mini Live</h1>
       <p class="sub">Zündung an, verbinden, losfahren. Der Rest läuft von selbst.</p>
+      <p class="note">Mit Navi: zuerst die Route starten, dann hierher zurückwechseln. Die Ansagen laufen im Hintergrund weiter.</p>
       <button type="button" class="main" id="connect">Verbinden</button>
       <p class="note" id="msg" role="alert"></p>
       <button type="button" id="news" hidden style="border-color:var(--b)"></button>
@@ -97,7 +98,7 @@ th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white
 <script>
 'use strict';
 /* ---------- Grenzwerte: Richtwerte, hier anpassen ---------- */
-const CFG={warm:90,hold:180,revLimit:3000,coolY:106,coolR:115,boostY:1.2,boostR:1.4,voltLow:13,voltHigh:15.1,ltft:10,iat:70,slowWarm:1200,cooldown:60,endAfter:120,stale:5};
+const CFG={warm:90,hold:180,revLimit:3000,coolY:106,coolR:115,boostY:1.2,boostR:1.4,voltLow:13,voltHigh:15.1,ltft:10,iat:70,slowWarm:1200,cooldown:60,endAfter:120,stale:5,gap:30,runVolt:13.2,waitMax:10800};
 
 /* ---------- Fehlercodes: Bedeutung, soweit nachgeschlagen ---------- */
 const TXT={'3784':['Zusatz-Wasserpumpe am Turbo','y'],'3785':['Zusatz-Wasserpumpe am Turbo, Kurzschluss','y'],'3786':['Zusatz-Wasserpumpe am Turbo, Unterbrechung','y'],'5E5C':['Bremsbelag-Verschleißanzeige vorne','y'],'5E5D':['Bremsbelag-Verschleißanzeige hinten','y'],'A8AA':['Abblendlicht links','y'],'A8AB':['Abblendlicht rechts','y'],'A8AC':['Begrenzungslicht links','y'],'A8AD':['Begrenzungslicht rechts','y'],'A8B0':['Blinker vorne links','y'],'A8B1':['Blinker vorne rechts','y'],'A8B3':['Blinker hinten rechts','y'],'A8B6':['Bremslicht links','y'],'A8B7':['Bremslicht rechts','y'],'9C59':['Klima: Gebläse oder Verdampferfühler','n'],'9C90':['Klima: Steuergerät','n']};
@@ -140,7 +141,7 @@ function merge(res){                                         // res: {modul:[{c,
 let mode=null,run=0;
 const now=()=>Date.now()/1000;
 let V={},T;
-function reset(){V={};T={phase:'check',start:now(),wall:Date.now(),scan:null,neu:0,checkAt:null,hold:0,readyAt:0,relAt:null,moveAt:null,last:now(),dist:0,fuel:0,startCool:null,maxCool:null,maxBoost:0,runAt:null,offAt:null,baro:97,bad:{},loadAt:null,rec:[],lastRow:0,sum:{},over:0,wasOver:false,savedAt:0}}
+function reset(){V={};T={phase:'check',start:now(),wall:Date.now(),scan:null,neu:0,checkAt:null,hold:0,readyAt:0,relAt:null,moveAt:null,last:now(),dist:0,fuel:0,startCool:null,maxCool:null,maxBoost:0,runAt:null,offAt:null,baro:97,bad:{},loadAt:null,rec:[],lastRow:0,sum:{},over:0,wasOver:false,savedAt:0,gap:0,odo0:null,odo:null,odoAt:-1e9,miss:0}}
 reset();
 const put=(k,v)=>{V[k]={v,t:now()}};
 const val=k=>V[k]&&now()-V[k].t<=(k==='rpm'||k==='spd'?CFG.stale:20)?V[k].v:null;
@@ -160,6 +161,7 @@ function beep(id,f=880,n=2,gap=20){
 /* ---------- Logik, 4x pro Sekunde ---------- */
 function step(){
   const t=now(),gapT=t-T.last,dt=Math.min(2,Math.max(0,gapT));T.last=t;
+  if(gapT>CFG.gap&&T.runAt!==null)T.gap+=gapT;
   const rpm=val('rpm'),spd=val('spd'),cool=val('cool'),maf=val('maf'),v=val('v'),lt=val('ltft'),iat=val('iat'),b=boost(),runs=rpm!==null&&rpm>400;
   if(runs){if(T.runAt===null)T.runAt=t;T.offAt=null}else if(T.runAt!==null&&T.offAt===null)T.offAt=t;
   if(spd!==null&&spd>3&&T.moveAt===null)T.moveAt=t;
@@ -205,9 +207,12 @@ function step(){
 /* ---------- Tabelle und Zusammenfassung ---------- */
 const HEAD='Uhrzeit;Sekunde;Kuehlmittel_C;Drehzahl;Tempo_kmh;Saugrohrdruck_kPa;Luftmasse_gs;Spannung_V;Gemisch_lang_Prozent;Ansaugluft_C;Phase';
 const toCsv=()=>HEAD+'\n'+T.rec.map(r=>new Date(T.wall+r[0]*1000).toTimeString().slice(0,8)+';'+r.map(x=>x===null?'':typeof x==='number'?String(Math.round(x*100)/100).replace('.',','):x).join(';')).join('\n');
-const summary=()=>({id:T.wall,min:Math.round((T.rec.length?T.rec[T.rec.length-1][0]:0)/60),km:+T.dist.toFixed(1),fuel:+T.fuel.toFixed(3),start:T.startCool,maxCool:T.maxCool,avgCool:avg('cool'),boost:+T.maxBoost.toFixed(2),rel:T.relAt===null?null:Math.round(T.relAt-(T.moveAt??T.start)),v:avg('v'),ltft:avg('ltft'),over:T.over,neu:T.neu});
+const total=()=>{const o=T.odo0!==null&&T.odo!==null?T.odo-T.odo0:null;return T.gap>0&&o!==null?Math.max(T.dist,o):T.dist};
+const summary=()=>({id:T.wall,kmm:+T.dist.toFixed(1),gap:Math.round(T.gap/60),odo:T.odo0!==null,miss:T.miss,min:Math.round((T.rec.length?T.rec[T.rec.length-1][0]:0)/60),km:+total().toFixed(1),fuel:+T.fuel.toFixed(3),start:T.startCool,maxCool:T.maxCool,avgCool:avg('cool'),boost:+T.maxBoost.toFixed(2),rel:T.relAt===null?null:Math.round(T.relAt-(T.moveAt??T.start)),v:avg('v'),ltft:avg('ltft'),over:T.over,neu:T.neu});
 let trips=store.get('trips',[]);
 function keep(){const s=summary(),i=trips.findIndex(x=>x.id===s.id);if(i<0)trips.push(s);else trips[i]=s;store.set('trips',trips);return csvPut(s.id,toCsv())}
+
+const use=s=>{const k=s.kmm??s.km;return s.fuel>0&&k>1?s.fuel/k*100:null};
 
 /* ---------- Anzeige während der Fahrt ---------- */
 const item=(l,t,v)=>`<div class="item"><span>${l?`<span class="dot ${l}"></span>`:''}${t}</span><span class="v">${v}</span></div>`;
@@ -243,7 +248,7 @@ function view(){
     if(!runs)return [T.neu?'y':'',`<p class="big">Motor starten</p><p class="sub">${codeLine()}</p>`];
     return [T.neu||wc?'y':'',`<p class="big">Sanft losfahren</p><p class="sub">${codeLine()}</p>${ring(cool)}${box(w)}`];
   }
-  if(!runs)return [pumpBad()?'y':'',`<p class="big">${pumpBad()?'Start-Stopp ausschalten':'Motor ist aus'}</p><p class="sub">Bleibt er aus, wird die Fahrt automatisch gespeichert.</p>${pumpBad()?'<div class="alert"><b>Turbo wird kaum gekühlt</b>Die Zusatzpumpe hat einen Fehler gespeichert. Vor dem Weiterfahren die Start-Stopp-Taste drücken.</div>':''}`];
+  if(!runs)return [pumpBad()?'y':'',`<p class="big">${pumpBad()?'Start-Stopp ausschalten':'Motor ist aus'}</p><p class="sub">Bleibt er aus, wird die Fahrt gespeichert. Fährst du später weiter, geht es von selbst weiter.</p>${pumpBad()?'<div class="alert"><b>Turbo wird kaum gekühlt</b>Die Zusatzpumpe hat einen Fehler gespeichert. Vor dem Weiterfahren die Start-Stopp-Taste drücken.</div>':''}`];
   if(T.phase==='warm'){
     const over=rpm>CFG.revLimit,hot=cool!==null&&cool>=CFG.warm;
     return [over||wc==='r'?'r':wc,`<p class="big">${over?'Noch zu früh für Vollgas':hot?'Fast warm':'Schonend fahren'}</p><p class="sub">${hot?`Noch ${ms(CFG.hold-T.hold)} min über ${CFG.warm} °C`:'Unter 3.000 U/min bleiben'}</p>${ring(cool)}${over?`<div class="limit r"><span>Gas weg</span><b>${Math.round(rpm/10)*10}</b></div>`:box(w)}`];
@@ -280,13 +285,13 @@ function drawCodes(){
 const when=id=>new Date(id).toLocaleString('de-AT',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
 function drawTrips(){
   $('tripList').innerHTML=trips.length?'':'<p class="sub">Noch keine Fahrt gespeichert. Nach der ersten Fahrt taucht sie hier von selbst auf.</p>';
-  for(const x of [...trips].reverse()){const b=document.createElement('button');b.type='button';b.className='trip';b.innerHTML=`<span>${when(x.id)}<small>${x.min} min, ${x.fuel>0&&x.km>1?de(x.fuel/x.km*100,1)+' l/100 km':'Verbrauch unbekannt'}</small></span><b>${de(x.km,1)} km</b>`;b.onclick=()=>go('trip',{s:x});$('tripList').append(b)}
+  for(const x of [...trips].reverse()){const b=document.createElement('button');b.type='button';b.className='trip';b.innerHTML=`<span>${when(x.id)}<small>${x.min} min${x.gap?' mit Lücke':''}, ${use(x)?de(use(x),1)+' l/100 km':'Verbrauch unbekannt'}</small></span><b>${de(x.km,1)} km</b>`;b.onclick=()=>go('trip',{s:x});$('tripList').append(b)}
 }
 let csv='';
 async function drawTrip({s,title,text}){
   $('tripTitle').textContent=title||'Fahrt';$('tripSub').textContent=when(s.id);
   const c=s.maxCool;
-  $('sum').innerHTML=item('','Strecke',de(s.km,1)+' km')+item('','Dauer',s.min+' min')+(s.fuel>0&&s.km>1?item('','Verbrauch ca.',de(s.fuel/s.km*100,1)+' l/100 km'):'')+
+  $('sum').innerHTML=item('','Strecke',(s.gap&&!s.odo?'mind. ':s.gap?'ca. ':'')+de(s.km,1)+' km')+(s.gap?item('y','App war im Hintergrund',s.gap+' min')+item('','Davon aufgezeichnet',de(s.kmm,1)+' km'):'')+(s.miss?item('y','Davor nicht aufgezeichnet','ca. '+s.miss+' km'):'')+item('','Dauer',s.min+' min')+(use(s)?item('','Verbrauch ca.',de(use(s),1)+' l/100 km'):'')+
     item(c===null?'n':c>=CFG.coolR?'r':c>=CFG.coolY?'y':'g','Kühlmittel höchstens',c===null?'–':Math.round(c)+' °C')+
     item('','Motor warm nach',s.rel===null?'nicht erreicht':ms(s.rel)+' min')+
     (s.v?item(s.v<CFG.voltLow||s.v>CFG.voltHigh?'y':'g','Spannung im Schnitt',de(s.v,1)+' V'):'')+
@@ -303,7 +308,7 @@ async function drawTrip({s,title,text}){
 const mk=id=>{const d=new Date(id);return d.getFullYear()*12+d.getMonth()},mn=k=>new Date(Math.floor(k/12),k%12,1).toLocaleString('de-AT',{month:'long',year:'numeric'});
 const mavg=(l,f)=>{const a=l.map(f).filter(x=>x!==null&&x!==undefined&&Number.isFinite(x));return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
 function stats(k){
-  const l=trips.filter(x=>mk(x.id)===k),km=l.reduce((a,x)=>a+x.km,0),fk=l.filter(x=>x.fuel>0).reduce((a,x)=>a+x.km,0);
+  const l=trips.filter(x=>mk(x.id)===k),km=l.reduce((a,x)=>a+x.km+(x.miss||0),0),fk=l.filter(x=>x.fuel>0).reduce((a,x)=>a+(x.kmm??x.km),0);
   return {n:l.length,km,use:fk>2?l.reduce((a,x)=>a+x.fuel,0)/fk*100:null,cool:mavg(l,x=>x.avgCool),max:l.length?Math.max(...l.map(x=>x.maxCool??0)):null,rel:mavg(l,x=>x.start!==null&&x.start<50?x.rel:null),v:mavg(l,x=>x.v),ltft:mavg(l,x=>x.ltft),boost:l.length?Math.max(...l.map(x=>x.boost)):null,over:l.reduce((a,x)=>a+x.over,0),neu:l.reduce((a,x)=>a+x.neu,0)};
 }
 function judge(a,b){
@@ -345,7 +350,9 @@ async function cmd(c,lim=2500){
   if(!(/^01/.test(c)&&/41/.test(r)))log(c+' -> '+r.replace(/[\r\n]+/g,' | '));
   return r;
 }
-async function open(){
+async function openQuiet(){await link();await cmd('ATZ',5000);await cmd('ATE0')}
+async function open(){await link();await init()}
+async function link(){
   const s=await dev.gatt.connect();let ok=false;tx=null;
   for(const [sv,rx,wr] of SVC){
     let svc;try{svc=await s.getPrimaryService(sv)}catch(e){continue}
@@ -353,7 +360,7 @@ async function open(){
     r.addEventListener('characteristicvaluechanged',onData);await r.startNotifications();tx=w;ok=true;break;
   }
   if(!ok)throw new Error('Das ist kein passender OBD-Adapter.');
-  await wait(300);await init();
+  await wait(300);
 }
 async function init(){
   try{await cmd('ATZ',5000)}catch(e){await cmd('ATZ',5000)}
@@ -365,6 +372,12 @@ function bytes(r,pid){for(const l of r.replace(/ /g,'').split(/[\r\n]+/))if(l.st
 const PID={'0C':['rpm',b=>(b[0]*256+b[1])/4],'0D':['spd',b=>b[0]],'0B':['map',b=>b[0]],'05':['cool',b=>b[0]-40],'42':['v',b=>(b[0]*256+b[1])/1000],'10':['maf',b=>(b[0]*256+b[1])/100],'07':['ltft',b=>b[0]/1.28-100],'0F':['iat',b=>b[0]-40]};
 async function read(pid){const b=bytes(await cmd('01'+pid),pid);if(!b)return false;const x=PID[pid][1](b);if(!Number.isFinite(x))return false;put(PID[pid][0],x);return true}
 
+async function readOdo(){
+  T.odoAt=now();const b=bytes(await cmd('0131'),'31');if(!b||b.length<2)return false;
+  const k=b[0]*256+b[1];
+  if(T.odo0===null){const l=store.get('odo');if(l!==null&&k-l>1&&k-l<1000)T.miss=k-l;T.odo0=k}
+  T.odo=k;store.set('odo',k);return true;
+}
 /* Antwort eines Steuergeräts zusammensetzen: 6xx F1 <ISO-TP> */
 function isotp(r,addr){
   let out='',len=0;
@@ -401,14 +414,15 @@ async function scanCodes(){
   if(T.scan.ok)T.neu=merge(res);T.scan.run=false;if(T.neu)beep('code',620,2);
 }
 async function poll(id){
-  const slow=['05','42','10','07','05','10','0F','42'],miss={};let n=0,fail=0,tries=0,scanned=false;
+  const slow=['05','42','10','07','05','10','0F','42'],miss={};let n=0,fail=0,tries=0,scanned=false,odoOk=false;
   while(id===run){
     try{
       if(!dev.gatt.connected||!tx){status('Verbinde neu …');await open();tries=0}
       const a=await read('0C');if(id!==run)return;
       if(!a){fail++;status('Auto antwortet nicht');if(fail%6===0)await proto();await wait(700);continue}
       fail=0;tries=0;status('Verbunden');await read('0D');
-      if(!scanned){scanned=true;const bp=bytes(await cmd('0133'),'33');if(bp&&bp[0]>70)T.baro=bp[0];if(val('spd')===0)await scanCodes();continue}
+      if(!scanned){scanned=true;const bp=bytes(await cmd('0133'),'33');if(bp&&bp[0]>70)T.baro=bp[0];odoOk=await readOdo();if(val('spd')===0)await scanCodes();continue}
+      if(odoOk&&now()-T.odoAt>(val('spd')<3?10:60))await readOdo();
       await read('0B');const p=slow[n++%slow.length];if((miss[p]||0)<4){if(!await read(p))miss[p]=(miss[p]||0)+1;else miss[p]=0}
     }catch(e){
       if(id!==run)return;log('Fehler: '+e.message);tries++;status('Verbindung unterbrochen');if(T.scan)T.scan.run=false;
@@ -429,7 +443,7 @@ let ui=null;
 function begin(m){mode=m;lastBeep={};lastHtml='';reset();go('drive');clearInterval(ui);ui=setInterval(()=>{if(mode==='ble')step();draw()},250);draw();awake()}
 const NAMES=['IOS-V','V-LINK','vLinker','Vgate','OBD'];
 async function connect(all,known){
-  unlock();$('msg').textContent='';
+  unlock();$('msg').textContent='';run++;
   if(!navigator.bluetooth){$('msg').textContent='Dieser Browser kann kein Bluetooth. Öffne diese Adresse am iPhone in der App Bluefy, am Mac in Chrome.';return}
   const btn=[$('connect'),$('connectAll')];btn.forEach(b=>b.disabled=true);
   try{
@@ -444,10 +458,26 @@ async function connect(all,known){
     dev=null;if(!known)$('msg').textContent=e.name==='NotFoundError'?'Kein Adapter ausgewählt. Leuchtet er, und ist Car Scanner ganz geschlossen?':'Das hat nicht geklappt: '+e.message+' Adapter kurz abziehen, wieder einstecken und nochmal versuchen.';
   }finally{btn.forEach(b=>b.disabled=false)}
 }
+async function waitForEngine(id){                          // fragt nur die Spannung am Adapter ab, das Auto kann schlafen
+  const t0=now();
+  while(id===run&&now()-t0<CFG.waitMax){
+    try{
+      if(!dev.gatt.connected||!tx){await openQuiet();continue}
+      const m=(await cmd('ATRV')).match(/(\d+\.\d+)/);
+      if(id!==run)return;
+      if(m&&parseFloat(m[1])>CFG.runVolt){await init();if(id!==run)return;const n=++run;begin('ble');status('Verbunden');poll(n);return}
+    }catch(e){tx=null}
+    await wait(5000);
+  }
+  if(id===run){try{dev.gatt.disconnect()}catch(e){}tx=null;status('Nicht verbunden');try{wl&&wl.release()}catch(e){}}
+}
 async function finish(auto){
   if(!mode)return;run++;clearInterval(ui);const m=mode,s=summary(),text=toCsv(),real=T.dist>.3;
-  if(m==='ble'){if(real)await keep();try{dev.gatt.disconnect()}catch(e){}tx=null}
-  mode=null;try{wl&&wl.release()}catch(e){}$('status').textContent='Nicht verbunden';document.querySelectorAll('#nav button').forEach(b=>b.disabled=false);
+  if(real)await keep();
+  mode=null;
+  if(auto){status('Wartet auf die Weiterfahrt');waitForEngine(run)}
+  else{try{dev.gatt.disconnect()}catch(e){}tx=null;try{wl&&wl.release()}catch(e){}$('status').textContent='Nicht verbunden'}
+  document.querySelectorAll('#nav button').forEach(b=>b.disabled=false);
   if(real)go('trip',{s,text,title:'Fahrt gespeichert'});else{go('drive');$('msg').textContent='Beendet. Es wurde keine Fahrt erkannt, deshalb ist nichts gespeichert.'}
 }
 $('connect').onclick=()=>connect(false);$('connectAll').onclick=()=>connect(true);
@@ -463,7 +493,7 @@ async function shareText(t,n,btn){
   copyText(t,btn);
 }
 $('share').onclick=()=>shareText(csv,'mini-fahrt-'+today()+'.csv',$('share'));$('copy').onclick=()=>copyText(csv,$('copy'));$('log').onclick=()=>copyText(LOG.join('\n')||'leer',$('log'));
-$('all').onclick=()=>{const k=['id','min','km','fuel','start','maxCool','avgCool','boost','rel','v','ltft','over','neu'];shareText('Datum;Minuten;km;Liter;Start_C;Max_C;Warm_C;Ladedruck_bar;Warm_nach_s;Spannung_V;Gemisch_Prozent;Kalt_zu_hoch;Neue_Codes\n'+trips.map(x=>k.map(q=>q==='id'?new Date(x.id).toLocaleString('de-AT'):x[q]===null?'':String(Math.round(x[q]*100)/100).replace('.',',')).join(';')).join('\n'),'mini-alle-fahrten.csv',$('all'))};
+$('all').onclick=()=>{const k=['id','min','km','kmm','gap','miss','fuel','start','maxCool','avgCool','boost','rel','v','ltft','over','neu'];shareText('Datum;Minuten;km;km_aufgezeichnet;Luecke_min;Davor_fehlend_km;Liter;Start_C;Max_C;Warm_C;Ladedruck_bar;Warm_nach_s;Spannung_V;Gemisch_Prozent;Kalt_zu_hoch;Neue_Codes\n'+trips.map(x=>k.map(q=>q==='id'?new Date(x.id).toLocaleString('de-AT'):x[q]===null||x[q]===undefined?'':String(Math.round(x[q]*100)/100).replace('.',',')).join(';')).join('\n'),'mini-alle-fahrten.csv',$('all'))};
 const snd=()=>$('sound').textContent='Ton: '+(soundOn?'an':'aus');snd();
 $('sound').onclick=()=>{soundOn=!soundOn;store.set('soundOn',soundOn);snd();if(soundOn){unlock();beep('t'+Date.now())}};
 go('drive');
