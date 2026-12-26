@@ -48,8 +48,15 @@ label.chk input{width:22px;height:22px;accent-color:var(--g);flex:none}
 textarea{width:100%;height:110px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:var(--mono);font-size:12px}
 [hidden]{display:none!important}
 
-nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--bg);padding:8px 0 4px;margin-top:auto}
-nav button{padding:6px 2px;font-size:14px;color:var(--muted);background:none;border-color:transparent}
+.cnt{display:inline-block;min-width:19px;padding:0 5px;border-radius:10px;background:var(--y);color:#07131f;font-size:12px;font-weight:600}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:15px;color:var(--b);list-style-position:inside}
+.note1 summary{color:var(--text);gap:2px;list-style:none}.note1 summary b{display:block;font-size:18px}.note1 summary small{color:var(--muted);font-size:14px}.note1 .dot{flex:none}
+details h3{font-size:16px;margin:14px 0 4px}details p{margin:6px 0;font-size:16px}details ul{margin:0;padding-left:20px;font-size:16px}details li{margin:4px 0}
+.note1>button{width:100%;margin-top:14px;border-color:var(--r);color:var(--r);background:none}
+.code details,.code .mini{grid-column:2/4}.mini{min-height:44px;font-size:14px;margin-top:6px;padding:6px 12px}
+#tripHint{text-align:left;border-color:var(--y);background:#2f2814}
+nav{position:sticky;bottom:0;display:grid;grid-template-columns:.8fr 1.45fr .9fr 1fr 1fr;gap:3px;background:var(--bg);padding:8px 0 4px;margin-top:auto}
+nav button{padding:6px 0;white-space:nowrap;font-size:14px;color:var(--muted);background:none;border-color:transparent}
 nav button[aria-current="page"]{color:var(--text);background:var(--raise);border-color:var(--line)}
 .page{display:flex;flex-direction:column;gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
@@ -76,6 +83,7 @@ th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white
       <p class="note">Mit Navi: zuerst die Route starten, dann hierher zurückwechseln. Die Ansagen laufen im Hintergrund weiter.</p>
       <button type="button" class="main" id="connect">Verbinden</button>
       <p class="note" id="msg" role="alert"></p>
+      <button type="button" id="warnBtn" hidden style="border-color:var(--y)"></button>
       <button type="button" id="news" hidden style="border-color:var(--b)"></button>
       <button type="button" id="connectAll">Adapter nicht in der Liste? Alle Geräte zeigen</button>
       <button type="button" id="log" style="background:none;color:var(--muted);font-size:14px;min-height:44px">Verbindungsprotokoll kopieren</button>
@@ -88,12 +96,13 @@ th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white
     </div>
   </section>
 
+  <section id="p-notes" class="page" hidden><h1 class="big">Hinweise</h1><p class="sub" id="noteInfo"></p><div id="noteList" class="page"></div></section>
   <section id="p-codes" class="page" hidden><h1 class="big">Fehlercodes</h1><p class="sub" id="codeInfo"></p><div class="card" id="codeList"></div><p class="note">Die App liest nur und löscht nichts. Ausgelesen wird bei jedem Verbinden, solange das Auto steht.</p></section>
   <section id="p-trips" class="page" hidden><h1 class="big">Fahrten</h1><div id="tripList" class="page"></div></section>
-  <section id="p-trip" class="page" hidden><h1 class="big" id="tripTitle"></h1><p class="sub" id="tripSub"></p><div class="card list" id="sum"></div><div class="card"><h2>Tabelle pro Minute</h2><div class="tbl" id="tbl"></div></div><button type="button" class="main" id="share">Ganze Tabelle teilen (CSV)</button><button type="button" id="copy">CSV kopieren</button></section>
+  <section id="p-trip" class="page" hidden><h1 class="big" id="tripTitle"></h1><p class="sub" id="tripSub"></p><button type="button" id="tripHint" hidden></button><div class="card list" id="sum"></div><div class="card"><h2>Tabelle pro Minute</h2><div class="tbl" id="tbl"></div></div><button type="button" class="main" id="share">Ganze Tabelle teilen (CSV)</button><button type="button" id="copy">CSV kopieren</button></section>
   <section id="p-month" class="page" hidden><h1 class="big" id="monTitle"></h1><p class="sub" id="monSub"></p><div class="card list" id="monList"></div><div id="monText" class="page"></div><div class="row" id="monNav"></div><button type="button" id="all">Alle Fahrten exportieren</button><p class="note">Alles liegt nur in diesem Browser auf diesem Gerät. Wenn du die App oder ihre Daten löschst, ist es weg.</p></section>
 
-  <nav id="nav" aria-label="Bereiche"><button type="button" data-p="drive">Fahrt</button><button type="button" data-p="codes">Codes</button><button type="button" data-p="trips">Fahrten</button><button type="button" data-p="month">Monat</button></nav>
+  <nav id="nav" aria-label="Bereiche"><button type="button" data-p="drive">Fahrt</button><button type="button" data-p="notes">Hinweise</button><button type="button" data-p="codes">Codes</button><button type="button" data-p="trips">Fahrten</button><button type="button" data-p="month">Monat</button></nav>
 </main>
 <script>
 'use strict';
@@ -141,7 +150,7 @@ function merge(res){                                         // res: {modul:[{c,
 let mode=null,run=0;
 const now=()=>Date.now()/1000;
 let V={},T;
-function reset(){V={};T={phase:'check',start:now(),wall:Date.now(),scan:null,neu:0,checkAt:null,hold:0,readyAt:0,relAt:null,moveAt:null,last:now(),dist:0,fuel:0,startCool:null,maxCool:null,maxBoost:0,runAt:null,offAt:null,baro:97,bad:{},loadAt:null,rec:[],lastRow:0,sum:{},over:0,wasOver:false,savedAt:0,gap:0,odo0:null,odo:null,odoAt:-1e9,miss:0}}
+function reset(){V={};T={phase:'check',start:now(),wall:Date.now(),scan:null,neu:0,checkAt:null,hold:0,readyAt:0,relAt:null,moveAt:null,last:now(),dist:0,fuel:0,startCool:null,maxCool:null,maxBoost:0,runAt:null,offAt:null,baro:97,bad:{},loadAt:null,rec:[],lastRow:0,sum:{},over:0,wasOver:false,savedAt:0,gap:0,odo0:null,odo:null,odoAt:-1e9,miss:0,wasGap:0,base:null}}
 reset();
 const put=(k,v)=>{V[k]={v,t:now()}};
 const val=k=>V[k]&&now()-V[k].t<=(k==='rpm'||k==='spd'?CFG.stale:20)?V[k].v:null;
@@ -161,7 +170,7 @@ function beep(id,f=880,n=2,gap=20){
 /* ---------- Logik, 4x pro Sekunde ---------- */
 function step(){
   const t=now(),gapT=t-T.last,dt=Math.min(2,Math.max(0,gapT));T.last=t;
-  if(gapT>CFG.gap&&T.runAt!==null)T.gap+=gapT;
+  if(gapT>CFG.gap&&T.runAt!==null){T.gap+=gapT;T.wasGap=gapT}
   const rpm=val('rpm'),spd=val('spd'),cool=val('cool'),maf=val('maf'),v=val('v'),lt=val('ltft'),iat=val('iat'),b=boost(),runs=rpm!==null&&rpm>400;
   if(runs){if(T.runAt===null)T.runAt=t;T.offAt=null}else if(T.runAt!==null&&T.offAt===null)T.offAt=t;
   if(spd!==null&&spd>3&&T.moveAt===null)T.moveAt=t;
@@ -177,6 +186,7 @@ function step(){
   /* Auffälligkeiten müssen eine Weile anhalten */
   lasts('v',settled&&v!==null&&(v<CFG.voltLow||v>CFG.voltHigh),dt);
   lasts('ltft',runs&&warm&&lt!==null&&Math.abs(lt)>CFG.ltft,dt);
+  lasts('jump',runs&&cool!==null&&cool>=60&&lt!==null&&(Math.abs(lt)>15||T.base!==null&&Math.abs(lt-T.base)>9),dt);
   lasts('boost',b!==null&&b>CFG.boostY,dt);
   lasts('iat',iat!==null&&iat>CFG.iat&&spd>30,dt);
   lasts('cold',T.phase==='live'&&runs&&spd>30&&cool!==null&&cool<80,dt);
@@ -185,6 +195,7 @@ function step(){
     if(runs&&cool!==null&&T.checkAt===null)T.checkAt=t;
     if(T.checkAt!==null&&spd!==null&&spd>3)T.phase='warm';
   }
+  if(T.wasGap&&cool!==null){if(T.wasGap>=CFG.hold&&cool>=95&&runs)T.hold=CFG.hold;T.wasGap=0}
   if(T.phase==='warm'||T.phase==='check'){
     if(cool!==null&&cool>=CFG.warm){if(runs)T.hold+=dt}else if(cool!==null)T.hold=0;
     if(T.phase==='warm'){
@@ -208,11 +219,86 @@ function step(){
 const HEAD='Uhrzeit;Sekunde;Kuehlmittel_C;Drehzahl;Tempo_kmh;Saugrohrdruck_kPa;Luftmasse_gs;Spannung_V;Gemisch_lang_Prozent;Ansaugluft_C;Phase';
 const toCsv=()=>HEAD+'\n'+T.rec.map(r=>new Date(T.wall+r[0]*1000).toTimeString().slice(0,8)+';'+r.map(x=>x===null?'':typeof x==='number'?String(Math.round(x*100)/100).replace('.',','):x).join(';')).join('\n');
 const total=()=>{const o=T.odo0!==null&&T.odo!==null?T.odo-T.odo0:null;return T.gap>0&&o!==null?Math.max(T.dist,o):T.dist};
-const summary=()=>({id:T.wall,kmm:+T.dist.toFixed(1),gap:Math.round(T.gap/60),odo:T.odo0!==null,miss:T.miss,min:Math.round((T.rec.length?T.rec[T.rec.length-1][0]:0)/60),km:+total().toFixed(1),fuel:+T.fuel.toFixed(3),start:T.startCool,maxCool:T.maxCool,avgCool:avg('cool'),boost:+T.maxBoost.toFixed(2),rel:T.relAt===null?null:Math.round(T.relAt-(T.moveAt??T.start)),v:avg('v'),ltft:avg('ltft'),over:T.over,neu:T.neu});
+const summary=()=>({id:T.wall,kmm:+T.dist.toFixed(1),gap:Math.round(T.gap/60),odo:T.odo0!==null,miss:T.miss,min:Math.round((T.rec.length?T.rec[T.rec.length-1][0]:0)/60),km:+total().toFixed(1),fuel:+T.fuel.toFixed(3),start:T.startCool,maxCool:T.maxCool,avgCool:avg('cool'),boost:+T.maxBoost.toFixed(2),rel:T.relAt===null?null:Math.round(T.relAt-(T.moveAt??T.start)),v:avg('v'),ltft:avg('ltft'),over:T.over,neu:T.neu,an:null});
 let trips=store.get('trips',[]);
 function keep(){const s=summary(),i=trips.findIndex(x=>x.id===s.id);if(i<0)trips.push(s);else trips[i]=s;store.set('trips',trips);return csvPut(s.id,toCsv())}
 
 const use=s=>{const k=s.kmm??s.km;return s.fuel>0&&k>1?s.fuel/k*100:null};
+
+/* ---------- Hinweise: Ursachen, Prüfung, selbst machbar? ---------- */
+const HOT='Nur bei kaltem, ausgeschaltetem Motor.';
+const GUIDE={
+lean:{t:'Motor läuft zu mager',l:'y',c:['Falschluft: Ventildeckel mit Kurbelgehäuse-Entlüftung, Ansaugschlauch oder Dichtung undicht','Öldeckel oder Ölmessstab nicht ganz zu','Zu wenig Benzindruck, zum Beispiel Hochdruckpumpe','Sensor für Luftmenge oder Saugrohrdruck'],k:['Öldeckel oben am Motor und Ölmessstab: fest zu?','Dicker Schlauch vom Luftfilterkasten zum Motor: Risse, lose Schellen?','Rand vom Ventildeckel: frisches Öl?','Im Leerlauf hinhören: zischt oder pfeift es?'],d:'teilweise',s:'Deckel schließen und Schellen nachziehen geht selbst. Rauchtest, Ventildeckel und Benzindruck sind Sache der Werkstatt.'},
+rich:{t:'Motor läuft zu fett',l:'y',c:['Luftfilter verschmutzt','Einspritzdüse tropft nach','Tankentlüftung schließt nicht','Benzin im Öl durch viele Kurzstrecken'],k:['Luftfilter ansehen: dunkel oder voll?','Ölmessstab: Ölstand gestiegen oder riecht er nach Benzin?','Auspuff: schwarzer Ruß, starker Benzingeruch?'],d:'teilweise',s:'Luftfilter tauschen geht selbst. Riecht das Öl nach Benzin oder steigt der Stand, bald in die Werkstatt.'},
+throttle:{t:'Ungewöhnlicher Unterdruck nach dem Start',l:'y',c:['Einmaliger Notbehelf der Motorsteuerung beim Start','Ventilhubverstellung: Stellmotor oder Sensor','Zu wenig Bordspannung beim Start'],k:['Kam es nur einmal vor oder öfter?','Lief er unruhig oder hatte er wenig Leistung?','Neuer Motorcode unter Codes?'],d:'nein',s:'Einmalig nur beobachten. Kommt es wieder, in der Werkstatt die Ventilhubverstellung prüfen lassen.'},
+vlow:{t:'Batterie wird zu wenig geladen',l:'y',c:['Keilriemen rutscht, er steht im Gutachten als stark rissig','Lichtmaschine','Batteriepole locker oder oxidiert'],k:['Keilriemen seitlich am Motor: Risse, Quietschen beim Start?','Batteriepole: fest und sauber?'],d:'teilweise',s:'Pole reinigen und festziehen geht selbst. Riemen und Lichtmaschine in der Werkstatt. Leuchtet die Batterielampe, nicht mehr weit fahren.'},
+vhigh:{t:'Batterie wird zu stark geladen',l:'y',c:['Laderegler der Lichtmaschine','Falsche Batterie nach einem Tausch angelernt'],k:['Riecht es an der Batterie nach faulen Eiern oder ist sie gewölbt? Dann nicht anfassen.'],d:'nein',s:'Ladespannung in der Werkstatt messen lassen.'},
+hot:{t:'Motor wurde sehr heiß',l:'r',c:['Zu wenig Kühlmittel','Thermostat oder Wasserpumpe','Kühlerlüfter läuft nicht'],k:['Kühlmittelstand im Ausgleichsbehälter. Nie bei heißem Motor öffnen.','Pfütze oder weiße Spuren unter dem Auto?'],d:'teilweise',s:'Kühlmittel nachfüllen geht selbst. Fehlt es wieder oder wird er erneut heiß, nicht weiterfahren.'},
+slow:{t:'Motor wird langsam warm',l:'y',c:['Thermostat schließt nicht ganz','Große Kälte und viel Stillstand'],k:['Bleibt die Temperatur auf der Autobahn unter 80 °C?'],d:'nein',s:'Bei Frost normal. Sonst Thermostat in der Werkstatt prüfen lassen.'},
+iat:{t:'Ansaugluft war sehr heiß',l:'y',c:['Ladeluftkühler verschmutzt','Hitze und viel Stau'],k:['Kühlergrill vorne: Laub oder Schmutz?'],d:'ja',s:'Grill frei machen. Bei Hitze und Stau ist es normal.'},
+boost:{t:'Ladedruck war sehr hoch',l:'y',c:['Ladedruckregelung','Kurzer Ausreißer beim Messen'],k:['Ruckelt er bei Vollgas?'],d:'nein',s:'Einmalig beobachten. Kommt es wieder, Ladedruckregelung prüfen lassen.'},
+stop:{t:'Start-Stopp war trotz Pumpenfehler aktiv',l:'y',c:['Der Turbo wird bei stehendem Motor kaum gekühlt, solange die Zusatzpumpe einen Fehler hat'],k:['Start-Stopp-Taste nach jedem Motorstart drücken'],d:'ja',s:'Taste drücken. Das eigentliche Problem ist Code 3786.'},
+rev:{t:'Kalt zu hoch gedreht',l:'n',c:['Vor der Freigabe über 3.000 U/min'],k:['Auf die Freigabe warten'],d:'ja',s:'Kein Defekt, schont aber Turbo und Steuerkette.'}
+};
+const CG={
+pump:{c:['Stecker an der Pumpe lose oder oxidiert','Kabel beschädigt','Pumpe defekt'],k:['Sichtprüfung vorne am Motor beim Turbo: Stecker fest? '+HOT],d:'nein',s:'Pumpe und Leitung in der Werkstatt prüfen lassen. Bis dahin Start-Stopp ausschalten.'},
+pad:{c:['Belag abgefahren','Verschleißsensor nicht erneuert oder nicht eingesteckt','Kabel am Rad gerissen'],k:['Durch die Felge auf die Belagdicke schauen','Bremslampe im Tacho an?'],d:'teilweise',s:'Belagdicke ansehen geht selbst. Bei Arbeiten an der Bremse am Anfang jemanden mit Erfahrung dazunehmen.'},
+lamp:{c:['Lampe defekt','Kontakt in der Fassung','Alter Eintrag'],k:['Licht einschalten und mit der anderen Seite vergleichen'],d:'ja',s:'Lampe tauschen geht meist selbst.'},
+klima:{c:['Gebläse oder dessen Regler','Temperaturfühler'],k:['Alle Gebläsestufen durchschalten','Kühlt die Klima noch?'],d:'nein',s:'Nicht dringend, solange Heizung und Gebläse laufen. Beschlagene Scheiben sind ein Sicherheitsthema.'}
+};
+const codeGuide=c=>/^378[456]$/.test(c)?CG.pump:/^5E5[CD]$/.test(c)?CG.pad:/^A8[AB]/.test(c)?CG.lamp:/^9C/.test(c)?CG.klima:null;
+const ul=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+const guideHtml=g=>`<h3>Mögliche Ursachen</h3>${ul(g.c)}<h3>Hier nachschauen</h3>${ul(g.k)}<h3>Selbst reparieren: ${g.d}</h3><p>${g.s}</p>`;
+
+/* ---------- Jede Fahrt auswerten ---------- */
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const fromCsv=t=>t.split('\n').slice(1).map(l=>l.split(';').slice(1).map((x,i)=>i===9?x:x===''||x===undefined?null:parseFloat(x.replace(',','.')))).filter(r=>r.length>=9);
+function analyse(R){                       // Zeile: s,Kühlmittel,Drehzahl,Tempo,Druck,Luft,Volt,Gemisch,Ansaugluft
+  const run=R.filter(r=>r[2]>500),warm=run.filter(r=>r[1]>=88&&r[7]!==null),lt=f=>{const x=warm.filter(f).map(r=>r[7]);return x.length>=20?mean(x):null};
+  const volt=run.filter(r=>r[6]!==null&&r[0]>40).map(r=>r[6]);
+  let stops=0,off=false;for(const r of R){const o=r[2]!==null&&r[2]<100;if(o&&!off&&r[1]>=75&&r[0]>60)stops++;off=o}
+  let vl=0,vh=0,run0=0;for(let i=1;i<R.length;i++){const r=R[i],d=Math.min(3,r[0]-R[i-1][0]);if(!(r[2]>500)){run0=0;continue}run0+=d;if(run0>30&&r[6]!==null){if(r[6]<CFG.voltLow)vl+=d;if(r[6]>CFG.voltHigh)vh+=d}}
+  return {idle:lt(r=>r[3]===0&&r[2]<850),city:lt(r=>r[3]>=40&&r[3]<=56&&r[5]!==null&&r[5]<9),first:mean(run.filter(r=>r[0]<60&&r[7]!==null).map(r=>r[7])),
+    low:run.filter(r=>r[0]<120&&r[4]!==null&&r[4]<60&&(r[3]||0)<10).length,stops,vl,vh,v:mean(volt),hot:R.filter(r=>r[1]>=CFG.coolY).length,iat:R.filter(r=>r[8]>CFG.iat&&r[3]>30).length,boost:R.filter(r=>r[4]!==null&&(r[4]-97)/100>CFG.boostY).length,cool:Math.max(...R.map(r=>r[1]??-99))};
+}
+let notes=store.get('notes',[]);
+const sg=x=>(x>0?'+':'')+de(x,1)+' %';
+const baseOf=(id,k)=>mean(trips.filter(t=>t.id<id&&t.an&&!t.an.mix&&t.an[k]!==null).slice(-5).map(t=>t.an[k]));
+function evaluate(t,a){                    // schreibt Hinweise für genau eine Fahrt
+  const f={},bi=baseOf(t.id,'idle'),bc=baseOf(t.id,'city'),di=a.idle!==null&&bi!==null?a.idle-bi:0,dc=a.city!==null&&bc!==null?a.city-bc:0,j=Math.abs(di)>Math.abs(dc)?di:dc,at=Math.max(a.idle??-99,a.city??-99),lo=Math.min(a.idle??99,a.city??99);
+  const was=Math.abs(j)>8?`Sprung gegenüber deinen letzten Fahrten: ${j===di?`Leerlauf ${sg(bi)} auf ${sg(a.idle)}`:`Stadt ${sg(bc)} auf ${sg(a.city)}`}.`:'';
+  if(j>8||at>7)f.lean=was||`Gemischkorrektur im warmen Zustand bis ${sg(at)}.`;
+  else if(a.first!==null&&a.first>12)f.lean=`Direkt nach dem Start ${sg(a.first)}, danach unauffällig.`;
+  if(j<-8||lo<-10)f.rich=was||`Gemischkorrektur im warmen Zustand bis ${sg(lo)}.`;
+  if(f.lean&&a.first>12&&at>7)f.lean+=` In der ersten Minute ${sg(a.first)}.`;
+  if(a.low>=15)f.throttle=`${a.low} Sekunden unter 60 kPa, üblich sind bei deinem Mini rund 95.`;
+  if(a.vl>15)f.vlow=`${Math.round(a.vl)} Sekunden unter ${CFG.voltLow} V bei laufendem Motor.`;
+  if(a.vh>15)f.vhigh=`${Math.round(a.vh)} Sekunden über ${de(CFG.voltHigh,1)} V.`;
+  if(a.hot>5)f.hot=`Höchstens ${Math.round(a.cool)} °C.`;
+  if(t.start!==null&&t.start<50&&!t.gap&&t.rel===null&&t.min>=25)f.slow='Nach '+t.min+' Minuten noch nicht freigegeben.';
+  if(a.iat>60)f.iat='Über '+CFG.iat+' °C beim Fahren.';if(a.boost>2)f.boost='Höchstens '+de(t.boost,1)+' bar.';
+  if(a.stops>=2&&pumpBad())f.stop=`Der Motor ging ${a.stops}-mal warm beim Halten aus.`;
+  if(t.over)f.rev=t.over+'-mal vor der Freigabe.';
+  a.mix=!!(f.lean||f.rich);
+  for(const k in f){const n=notes.find(x=>x.k===k);if(n)Object.assign(n,{last:t.id,txt:f[k],n:n.n+(n.last===t.id?0:1),ok:false});else notes.push({k,first:t.id,last:t.id,n:1,txt:f[k],ok:false})}
+  const mixKnown=a.idle!==null||a.city!==null;
+  for(const n of notes)if(!f[n.k]&&n.last<t.id&&(!/lean|rich/.test(n.k)||mixKnown))n.ok=true;
+  store.set('notes',notes);badge();return Object.keys(f);
+}
+async function catchUp(){                  // ältere Fahrten einmalig nachträglich auswerten
+  for(const t of [...trips].sort((a,b)=>a.id-b.id))if(!t.an){const c=await csvGet(t.id);if(!c)continue;t.an=analyse(fromCsv(c));t.hint=evaluate(t,t.an)}
+  store.set('trips',trips);if(page==='notes')drawNotes();if(page==='drive'&&!mode)drawNews();
+}
+let undo=null;
+function badge(){const n=notes.filter(x=>!x.ok&&GUIDE[x.k].l!=='n').length;const b=document.querySelector('#nav [data-p=notes]');b.innerHTML='Hinweise'+(n?` <span class="cnt">${n}</span>`:'')}
+function drawNotes(){
+  const l=[...notes].sort((a,b)=>a.ok-b.ok||('ryn'.indexOf(GUIDE[a.k].l)-'ryn'.indexOf(GUIDE[b.k].l))||b.last-a.last);
+  $('noteInfo').textContent=l.length?'Tippe auf einen Hinweis für Ursachen und Prüfung. Es sind Vermutungen aus den Messwerten, keine Diagnose.':'Nichts Auffälliges. Hier erscheint nach einer Fahrt, was aus dem Rahmen fällt.';
+  $('noteList').innerHTML=(undo?'<div class="alert" style="margin:0"><button type="button" id="undo" style="width:100%">Gelöscht. Rückgängig machen</button></div>':'')+l.map(n=>{const g=GUIDE[n.k];
+    return `<details class="card note1"><summary><span class="dot ${n.ok?'g':g.l}"></span><span><b>${g.t}</b><small>${n.ok?'Bei der letzten Fahrt nicht mehr aufgetreten':n.n>1?n.n+' Fahrten betroffen':'Bisher einmal'}, zuletzt ${when(n.last)}</small></span></summary><p>${n.txt}</p>${guideHtml(g)}<button type="button" data-del="${n.k}">Hinweis löschen</button></details>`}).join('');
+  $('noteList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{undo=notes.find(x=>x.k===b.dataset.del);notes=notes.filter(x=>x!==undo);store.set('notes',notes);badge();drawNotes()});
+  if(undo)$('undo').onclick=()=>{notes.push(undo);undo=null;store.set('notes',notes);badge();drawNotes()};
+}
 
 /* ---------- Anzeige während der Fahrt ---------- */
 const item=(l,t,v)=>`<div class="item"><span>${l?`<span class="dot ${l}"></span>`:''}${t}</span><span class="v">${v}</span></div>`;
@@ -228,6 +314,7 @@ function warnings(){
   if(b!==null&&b>CFG.boostR&&T.bad.boost>1)w.push(['r','Ladedruck zu hoch: '+de(b,1)+' bar','Gas weg.']);
   if(T.bad.v>8&&v!==null)w.push(['y','Bordspannung '+de(v,1)+' V',v<CFG.voltLow?'Batterie wird zu wenig geladen. Lichtmaschine und Keilriemen prüfen lassen.':'Batterie wird zu stark geladen. Laderegler prüfen lassen.']);
   if(T.bad.ltft>60&&lt!==null)w.push(['y','Gemisch '+(lt>0?'+':'')+de(lt)+' %',lt>0?'Motor läuft zu mager, bitte prüfen lassen.':'Motor läuft zu fett, bitte prüfen lassen.']);
+  else if(T.bad.jump>45&&lt!==null)w.push(['y','Gemisch anders als sonst: '+(lt>0?'+':'')+de(lt)+' %','Weiterfahren geht. Mehr dazu nach der Fahrt unter Hinweise.']);
   if(T.bad.iat>60)w.push(['y','Ansaugluft sehr heiß','Leistung kann nachlassen.']);
   if(T.bad.cold>60||T.phase==='warm'&&T.relAt===null&&T.moveAt!==null&&t-T.moveAt>CFG.slowWarm&&cool!==null&&cool<85)w.push(['y','Motor wird nicht richtig warm','Möglicherweise schließt der Thermostat nicht.']);
   if(T.phase==='live'&&runs&&spd!==null&&spd<3&&T.loadAt!==null&&t-T.loadAt<CFG.cooldown)w.push(['y','Turbo noch abkühlen lassen','Vor dem Abstellen noch '+ms(CFG.cooldown-(t-T.loadAt))+' min.']);
@@ -270,17 +357,19 @@ function draw(){
 /* ---------- Seiten ---------- */
 let page='drive';
 function go(p,arg){
-  page=p;for(const x of['drive','codes','trips','trip','month'])$('p-'+x).hidden=x!==p,$('p-'+x).style.display=x===p?'flex':'none';
+  page=p;if(p!=='notes')undo=null;
+  for(const x of['drive','notes','codes','trips','trip','month'])$('p-'+x).hidden=x!==p,$('p-'+x).style.display=x===p?'flex':'none';
   $('home').style.display=mode?'none':'flex';$('live').hidden=!mode;$('live').style.display=mode?'flex':'none';
   document.querySelectorAll('#nav button').forEach(b=>b.dataset.p===(p==='trip'?'trips':p)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  if(p==='codes')drawCodes();if(p==='trips')drawTrips();if(p==='trip')drawTrip(arg);if(p==='month')drawMonth(arg);if(p==='drive'&&!mode)drawNews();
+  if(p==='codes')drawCodes();if(p==='notes')drawNotes();if(p==='trips')drawTrips();if(p==='trip')drawTrip(arg);if(p==='month')drawMonth(arg);if(p==='drive'&&!mode)drawNews();
   if(!mode)$('clock').textContent='';scrollTo(0,0);
 }
 function drawCodes(){
   const s=store.get('scan');$('codeInfo').textContent=s?`Zuletzt gelesen am ${new Date(s.t).toLocaleString('de-AT',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}, ${s.ok} von ${MODS.length} Steuergeräten haben geantwortet.`:'Noch nicht selbst ausgelesen. Die Liste stammt vom Car-Scanner-Bericht am 25.12.';
   const ord={new:0,known:1,gone:2},l=[...codes].sort((a,b)=>ord[a.st]-ord[b.st]||(b.a?2:b.d?1:0)-(a.a?2:a.d?1:0));
   $('codeList').innerHTML=l.length?l.map(x=>{const t=TXT[x.c]||['Noch nicht nachgeschlagen','n'],m=(MODS.find(y=>y[0]===x.m)||['',''])[1];
-    return `<div class="code"><span class="dot ${x.st==='gone'?'g':t[1]==='n'&&x.st!=='new'?'n':'y'}"></span><b>${t[0]}</b><span class="tag ${x.st==='new'?'new':''}">${x.st==='new'?'neu':x.st==='gone'?'verschwunden':'bekannt'}</span><small>${x.c}, ${m}. ${x.st==='gone'?'Weg seit '+nice(x.end).slice(0,-1):x.a?'Gerade aktiv':x.d?'In diesem Fahrzyklus aufgetreten':'Nur gespeichert, zuletzt nicht aufgetreten'}. Erstmals ${nice(x.first)}</small></div>`}).join(''):'Keine Fehlercodes.';
+    const cg=codeGuide(x.c);return `<div class="code"><span class="dot ${x.st==='gone'?'g':t[1]==='n'&&x.st!=='new'?'n':'y'}"></span><b>${t[0]}</b><span class="tag ${x.st==='new'?'new':''}">${x.st==='new'?'neu':x.st==='gone'?'verschwunden':'bekannt'}</span><small>${x.c}, ${m}. ${x.st==='gone'?'Weg seit '+nice(x.end).slice(0,-1):x.a?'Gerade aktiv':x.d?'In diesem Fahrzyklus aufgetreten':'Nur gespeichert, zuletzt nicht aufgetreten'}. Erstmals ${nice(x.first)}</small>${cg&&x.st!=='gone'?`<details><summary>Ursachen und Prüfung</summary>${guideHtml(cg)}</details>`:''}${x.st==='gone'?`<button type="button" class="mini" data-gone="${x.c}/${x.m}">Aus der Liste löschen</button>`:''}</div>`}).join(''):'Keine Fehlercodes.';
+  $('codeList').querySelectorAll('[data-gone]').forEach(b=>b.onclick=()=>{codes=codes.filter(x=>x.c+'/'+x.m!==b.dataset.gone);store.set('codes',codes);drawCodes()});
 }
 const when=id=>new Date(id).toLocaleString('de-AT',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
 function drawTrips(){
@@ -297,6 +386,7 @@ async function drawTrip({s,title,text}){
     (s.v?item(s.v<CFG.voltLow||s.v>CFG.voltHigh?'y':'g','Spannung im Schnitt',de(s.v,1)+' V'):'')+
     (s.ltft!==null?item(Math.abs(s.ltft)>CFG.ltft?'y':'g','Gemisch im Schnitt',(s.ltft>0?'+':'')+de(s.ltft,1)+' %'):'')+
     item(s.boost>CFG.boostY?'y':'g','Ladedruck höchstens',de(s.boost,1)+' bar')+item(s.over?'y':'g','Kalt zu hoch gedreht',s.over+' mal')+item(s.neu?'y':'g','Neue Fehlercodes',s.neu||'keine');
+  const hs=(s.hint||[]).filter(k=>notes.some(n=>n.k===k));$('tripHint').hidden=!hs.length;$('tripHint').innerHTML='<b>'+hs.map(k=>GUIDE[k].t).join(', ')+'</b><br>Ursachen und Prüfung ansehen';
   csv=text||await csvGet(s.id)||'';$('share').disabled=$('copy').disabled=!csv;
   const num=x=>x===''||x===undefined?null:parseFloat(x.replace(',','.')),g={};
   csv.split('\n').slice(1).forEach(l=>{const f=l.split(';'),m=Math.floor(+f[1]/60);(g[m]=g[m]||[]).push(f)});
@@ -333,7 +423,7 @@ function drawMonth(k){
   $('monNav').innerHTML='';for(const [t,x] of[['Vormonat',k-1],['Nächster Monat',k+1]])if(stats(x).n||x===mk(Date.now())&&x>k){const e=document.createElement('button');e.type='button';e.textContent=t;e.onclick=()=>go('month',x);$('monNav').append(e)}
   if(k<mk(Date.now()))store.set('seen',Math.max(store.get('seen',0),k));$('all').disabled=!trips.length;
 }
-function drawNews(){const k=mk(Date.now())-1,n=$('news');n.hidden=!(stats(k).n&&store.get('seen',0)<k);n.textContent='Dein Bericht für '+mn(k)+' ist fertig';n.onclick=()=>go('month',k)}
+function drawNews(){const o=notes.filter(x=>!x.ok&&GUIDE[x.k].l!=='n').length,w=$('warnBtn');w.hidden=!o;w.textContent=o+(o>1?' offene Hinweise':' offener Hinweis')+' ansehen';const k=mk(Date.now())-1,n=$('news');n.hidden=!(stats(k).n&&store.get('seen',0)<k);n.textContent='Dein Bericht für '+mn(k)+' ist fertig';n.onclick=()=>go('month',k)}
 
 /* ---------- ELM327 über Bluetooth LE ---------- */
 const U=n=>`0000${n}-0000-1000-8000-00805f9b34fb`;
@@ -440,7 +530,7 @@ addEventListener('pagehide',()=>{if(mode==='ble'&&T.dist>.3)keep()});
 
 /* ---------- Ablauf ---------- */
 let ui=null;
-function begin(m){mode=m;lastBeep={};lastHtml='';reset();go('drive');clearInterval(ui);ui=setInterval(()=>{if(mode==='ble')step();draw()},250);draw();awake()}
+function begin(m){mode=m;lastBeep={};lastHtml='';reset();T.base=baseOf(Date.now(),'city');go('drive');clearInterval(ui);ui=setInterval(()=>{if(mode==='ble')step();draw()},250);draw();awake()}
 const NAMES=['IOS-V','V-LINK','vLinker','Vgate','OBD'];
 async function connect(all,known){
   unlock();$('msg').textContent='';run++;
@@ -473,7 +563,7 @@ async function waitForEngine(id){                          // fragt nur die Span
 }
 async function finish(auto){
   if(!mode)return;run++;clearInterval(ui);const m=mode,s=summary(),text=toCsv(),real=T.dist>.3;
-  if(real)await keep();
+  if(real){s.an=analyse(T.rec);trips=trips.filter(x=>x.id!==s.id);s.hint=evaluate(s,s.an);trips.push(s);store.set('trips',trips);await csvPut(s.id,text)}
   mode=null;
   if(auto){status('Wartet auf die Weiterfahrt');waitForEngine(run)}
   else{try{dev.gatt.disconnect()}catch(e){}tx=null;try{wl&&wl.release()}catch(e){}$('status').textContent='Nicht verbunden'}
@@ -496,7 +586,8 @@ $('share').onclick=()=>shareText(csv,'mini-fahrt-'+today()+'.csv',$('share'));$(
 $('all').onclick=()=>{const k=['id','min','km','kmm','gap','miss','fuel','start','maxCool','avgCool','boost','rel','v','ltft','over','neu'];shareText('Datum;Minuten;km;km_aufgezeichnet;Luecke_min;Davor_fehlend_km;Liter;Start_C;Max_C;Warm_C;Ladedruck_bar;Warm_nach_s;Spannung_V;Gemisch_Prozent;Kalt_zu_hoch;Neue_Codes\n'+trips.map(x=>k.map(q=>q==='id'?new Date(x.id).toLocaleString('de-AT'):x[q]===null||x[q]===undefined?'':String(Math.round(x[q]*100)/100).replace('.',',')).join(';')).join('\n'),'mini-alle-fahrten.csv',$('all'))};
 const snd=()=>$('sound').textContent='Ton: '+(soundOn?'an':'aus');snd();
 $('sound').onclick=()=>{soundOn=!soundOn;store.set('soundOn',soundOn);snd();if(soundOn){unlock();beep('t'+Date.now())}};
-go('drive');
+$('warnBtn').onclick=$('tripHint').onclick=()=>go('notes');
+badge();go('drive');catchUp();
 if(!navigator.bluetooth)$('msg').textContent='Dieser Browser kann kein Bluetooth. Am iPhone bitte in der App Bluefy öffnen.';
 else if(navigator.bluetooth.getDevices)navigator.bluetooth.getDevices().then(l=>{const d=l.find(x=>NAMES.some(n=>(x.name||'').startsWith(n)));if(d&&!mode)connect(false,d)}).catch(()=>{});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
